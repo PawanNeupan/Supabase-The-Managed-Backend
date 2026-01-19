@@ -1,7 +1,7 @@
 
 
 import './index.css'
-import Login from "./pages/login"
+import Login from "./pages/Login"
 import Dashboard from "./pages/Dashboard"
 import { useUser } from "./context/UserContext"
 

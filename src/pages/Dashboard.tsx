@@ -1,35 +1,75 @@
 import { useEffect, useState } from "react"
 import { supabase } from "../lib/supabase"
 
+type Note = {
+  id: number
+  content: string
+}
+
 export default function Dashboard() {
-  const [email, setEmail] = useState<string | null>("") // Store logged-in user's email
+  const [notes, setNotes] = useState<Note[]>([])
+  const [content, setContent] = useState("")
 
-  useEffect(() => {
-    // Fetch the current user session on component mount
-    const fetchUser = async () => {
-      const { data } = await supabase.auth.getSession()
-      setEmail(data.session?.user.email ?? null) // Set email if user is logged in
-    }
-    fetchUser()
-  }, [])
+  const fetchNotes = async () => {
+    const { data } = await supabase
+      .from("notes")
+      .select("*")
+      .order("created_at", { ascending: false })
 
-  // Logout the current user
-  const handleLogout = async () => {
-    await supabase.auth.signOut()
-    // Optional: redirect to login page after logout
+    setNotes(data || [])
   }
 
-  return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold">Dashboard</h1>
-      
-      {/* Display logged-in email if available */}
-      {email && <p className="mt-2">Logged in as: <span className="font-medium">{email}</span></p>}
+  const addNote = async () => {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
 
-      {/* Logout button */}
+    if (!user) return
+
+    await supabase.from("notes").insert([
+      {
+        content,
+        user_id: user.id,
+      },
+    ])
+
+    setContent("")
+    fetchNotes()
+  }
+
+  useEffect(() => {
+    fetchNotes()
+  }, [])
+
+  return (
+    <div className="p-6 max-w-xl mx-auto">
+      <h1 className="text-2xl font-bold mb-4">My Notes</h1>
+
+      <input
+        className="border p-2 w-full"
+        placeholder="Write a note..."
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
+      />
+
       <button
-        className="mt-4 bg-red-500 text-white p-2 hover:bg-red-600"
-        onClick={handleLogout}
+        className="bg-blue-500 text-white p-2 mt-2"
+        onClick={addNote}
+      >
+        Add Note
+      </button>
+
+      <ul className="mt-4 space-y-2">
+        {notes.map((note) => (
+          <li key={note.id} className="border p-2">
+            {note.content}
+          </li>
+        ))}
+      </ul>
+
+      <button
+        className="mt-6 bg-red-500 text-white p-2"
+        onClick={() => supabase.auth.signOut()}
       >
         Logout
       </button>
