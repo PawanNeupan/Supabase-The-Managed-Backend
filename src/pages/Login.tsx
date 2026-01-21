@@ -2,22 +2,40 @@ import { useState } from "react"
 import { supabase } from "../lib/supabase"
 
 export default function Login() {
-  const [email, setEmail] = useState("")      // Track email input
-  const [password, setPassword] = useState("") // Track password input
+  const [email, setEmail] = useState("")
+  const [password, setPassword] = useState("")
+  const [isSignup, setIsSignup] = useState(false)
 
   // Sign up using email + password
   const handleSignup = async () => {
     const { error } = await supabase.auth.signUp({ email, password })
     if (error) return alert(error.message)
-    alert("Signup successful! You can now login.")
+
+    alert("Signup successful! Please confirm your email before logging in.")
+    setIsSignup(false)
   }
 
-  // Login using email + password
+  // Login and fetch profile (auto-created by trigger)
   const handleLogin = async () => {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) return alert(error.message)
-    alert("Login successful!")
-    console.log("User session:", data.session) // Logs the current session
+
+    const user = data.user
+    if (!user) return alert("Login succeeded but no user found.")
+
+    // Fetch profile row (already created by trigger)
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", user.id)
+      .single()
+
+    if (profileError) {
+      return alert(`Failed to fetch profile: ${profileError.message}`)
+    }
+
+    alert("Login successful! Profile auto-created by trigger.")
+    console.log("Profile:", profile)
   }
 
   // Login using Google OAuth
@@ -29,46 +47,56 @@ export default function Login() {
   return (
     <div className="h-screen flex items-center justify-center bg-gray-100">
       <div className="p-6 border rounded space-y-3 w-80 bg-white shadow-md">
-        <h1 className="text-xl font-bold text-center">Login</h1>
+        <h1 className="text-xl font-bold text-center">
+          {isSignup ? "Signup" : "Login"}
+        </h1>
 
-        {/* Email input */}
         <input
           className="w-full border p-2"
           placeholder="Email"
+          value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
 
-        {/* Password input */}
         <input
           className="w-full border p-2"
           type="password"
           placeholder="Password"
+          value={password}
           onChange={(e) => setPassword(e.target.value)}
         />
 
-        {/* Sign Up button */}
+        {isSignup ? (
+          <button
+            className="w-full bg-green-500 text-white p-2 hover:bg-green-600"
+            onClick={handleSignup}
+          >
+            Sign Up
+          </button>
+        ) : (
+          <button
+            className="w-full bg-blue-500 text-white p-2 hover:bg-blue-600"
+            onClick={handleLogin}
+          >
+            Login
+          </button>
+        )}
+
         <button
-          className="w-full bg-gray-500 text-white p-2 hover:bg-gray-600"
-          onClick={handleSignup}
+          className="w-full text-sm text-gray-600 underline"
+          onClick={() => setIsSignup(!isSignup)}
         >
-          Sign Up
+          {isSignup ? "Already have an account? Login" : "Need an account? Sign Up"}
         </button>
 
-        {/* Login button */}
-        <button
-          className="w-full bg-blue-500 text-white p-2 hover:bg-blue-600"
-          onClick={handleLogin}
-        >
-          Login
-        </button>
-
-        {/* Google OAuth login button */}
-        <button
-          className="w-full border p-2 hover:bg-gray-100"
-          onClick={loginWithGoogle}
-        >
-          Login with Google
-        </button>
+        {!isSignup && (
+          <button
+            className="w-full border p-2 hover:bg-gray-100"
+            onClick={loginWithGoogle}
+          >
+            Login with Google
+          </button>
+        )}
       </div>
     </div>
   )
