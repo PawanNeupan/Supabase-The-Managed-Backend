@@ -17,6 +17,7 @@ export default function Profile() {
   useEffect(() => {
     const fetchProfile = async () => {
       setLoading(true)
+      setMessage(null)
       const { data: { session }, error } = await supabase.auth.getSession()
       if (error || !session?.user) {
         setMessage("❌ No active session")
@@ -66,11 +67,14 @@ export default function Profile() {
   }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0] || null
-    setFile(selectedFile)
-    if (selectedFile) {
-      setPreviewUrl(URL.createObjectURL(selectedFile))
+    const selectedFile = e.target.files?.[0]
+    if (!selectedFile || !selectedFile.type.startsWith('image/') || selectedFile.size > 5 * 1024 * 1024) {  // 5MB limit
+      setMessage('❌ Invalid file: Must be an image under 5MB.')
+      return
     }
+    setFile(selectedFile)
+    if (previewUrl) URL.revokeObjectURL(previewUrl)  // Cleanup old preview
+    setPreviewUrl(URL.createObjectURL(selectedFile))
   }
 
   const uploadAvatar = async () => {
@@ -113,6 +117,13 @@ export default function Profile() {
       setUploading(false)
     }
   }
+
+  // Cleanup preview URL on unmount
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl)
+    }
+  }, [previewUrl])
 
   if (loading) {
     return <p className="text-center text-gray-500">Loading profile...</p>

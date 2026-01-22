@@ -1,5 +1,6 @@
 import "./index.css"
 import { BrowserRouter as Router, Routes, Route, Link } from "react-router-dom"
+import { useEffect, useState } from "react"  // Added for profile fetching
 import { supabase } from "./lib/supabase"
 import { useUser } from "./context/UserContext"
 
@@ -7,14 +8,46 @@ import Dashboard from "./pages/Dashboard"
 import Login from "./pages/Login"
 import Profile from "./pages/Profile"
 
+// Protected Route Component
+const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
+  const { session, loading } = useUser()
+  if (loading) return <p>Loading...</p>
+  return session ? <>{children}</> : <Login />
+}
+
 export default function App() {
   const { session, loading } = useUser()
+  const [username, setUsername] = useState<string>("")
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null)
+
+  // Fetch profile data when session changes
+  useEffect(() => {
+    if (!session?.user) {
+      setUsername("")
+      setAvatarUrl(null)
+      return
+    }
+
+    const fetchProfile = async () => {
+      const { data, error } = await supabase
+        .from("profiles")
+        .select("username, avatar_url")
+        .eq("id", session.user.id)
+        .single()
+
+      if (error) {
+        console.error("Failed to fetch profile for navbar:", error.message)
+        // Optional: Set a default or show an error, but keep app functional
+      } else {
+        setUsername(data?.username || "User")
+        setAvatarUrl(data?.avatar_url || null)
+      }
+    }
+
+    fetchProfile()
+  }, [session])
 
   if (loading) return <p>Loading...</p>
-
-  // Extract id and email from session if available
-  const userId = session?.user?.id
-  const email = session?.user?.email
 
   return (
     <Router>
@@ -44,10 +77,17 @@ export default function App() {
         <div className="flex-1 text-right flex gap-4 justify-end items-center">
           {session ? (
             <>
-              {/* Show email and id */}
-              <span className="text-sm text-gray-700">
-                {email} | {userId}
-              </span>
+              {/* Show username and avatar */}
+              <div className="flex items-center gap-2">
+                {avatarUrl && (
+                  <img
+                    src={avatarUrl}
+                    alt="Avatar"
+                    className="w-8 h-8 rounded-full border"
+                  />
+                )}
+                <span className="text-sm text-gray-700">{username}</span>
+              </div>
               <Link to="/profile" className="hover:text-blue-500">
                 Profile
               </Link>
@@ -65,15 +105,9 @@ export default function App() {
       {/* PAGE CONTENT */}
       <div className="pt-24 px-6">
         <Routes>
-          {session ? (
-            <>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/profile" element={<Profile />} />
-            </>
-          ) : (
-            <Route path="/*" element={<Login />} />
-          )}
+          <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+          <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
         </Routes>
       </div>
     </Router>

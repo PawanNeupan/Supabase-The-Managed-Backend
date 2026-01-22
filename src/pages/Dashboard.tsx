@@ -9,29 +9,51 @@ type Note = {
 export default function Dashboard() {
   const [notes, setNotes] = useState<Note[]>([])
   const [content, setContent] = useState("")
+  const [error, setError] = useState<string | null>(null)
 
   const fetchNotes = async () => {
-    const { data } = await supabase
+    setError(null)
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      setError("No user logged in.")
+      return
+    }
+
+    const { data, error } = await supabase
       .from("notes")
       .select("*")
+      .eq("user_id", user.id)  // Filter by user to fix privacy issue
       .order("created_at", { ascending: false })
 
+    if (error) {
+      setError(`Failed to fetch notes: ${error.message}`)
+      return
+    }
     setNotes(data || [])
   }
 
   const addNote = async () => {
+    setError(null)
     const {
       data: { user },
     } = await supabase.auth.getUser()
 
-    if (!user) return
+    if (!user) {
+      setError("No user logged in.")
+      return
+    }
 
-    await supabase.from("notes").insert([
+    const { error } = await supabase.from("notes").insert([
       {
         content,
         user_id: user.id,
       },
     ])
+
+    if (error) {
+      setError(`Failed to add note: ${error.message}`)
+      return
+    }
 
     setContent("")
     fetchNotes()
@@ -44,6 +66,8 @@ export default function Dashboard() {
   return (
     <div className="p-6 max-w-xl mx-auto">
       <h1 className="text-2xl font-bold mb-4">My Notes</h1>
+
+      {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
 
       <input
         className="border p-2 w-full"

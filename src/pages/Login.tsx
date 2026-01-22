@@ -5,23 +5,34 @@ export default function Login() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [isSignup, setIsSignup] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   // Sign up using email + password
   const handleSignup = async () => {
+    setError(null)
     const { error } = await supabase.auth.signUp({ email, password })
-    if (error) return alert(error.message)
-
+    if (error) {
+      setError(error.message)
+      return
+    }
     alert("Signup successful! Please confirm your email before logging in.")
     setIsSignup(false)
   }
 
   // Login and fetch profile (auto-created by trigger)
   const handleLogin = async () => {
+    setError(null)
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) return alert(error.message)
+    if (error) {
+      setError(error.message)
+      return
+    }
 
     const user = data.user
-    if (!user) return alert("Login succeeded but no user found.")
+    if (!user) {
+      setError("Login succeeded but no user found.")
+      return
+    }
 
     // Fetch profile row (already created by trigger)
     const { data: profile, error: profileError } = await supabase
@@ -31,7 +42,8 @@ export default function Login() {
       .single()
 
     if (profileError) {
-      return alert(`Failed to fetch profile: ${profileError.message}`)
+      setError(`Failed to fetch profile: ${profileError.message}`)
+      return
     }
 
     alert("Login successful! Profile auto-created by trigger.")
@@ -40,8 +52,9 @@ export default function Login() {
 
   // Login using Google OAuth
   const loginWithGoogle = async () => {
+    setError(null)
     const { error } = await supabase.auth.signInWithOAuth({ provider: "google" })
-    if (error) return alert(error.message)
+    if (error) setError(error.message)
   }
 
   return (
@@ -50,6 +63,8 @@ export default function Login() {
         <h1 className="text-xl font-bold text-center">
           {isSignup ? "Signup" : "Login"}
         </h1>
+
+        {error && <p className="text-red-500 text-sm">{error}</p>}
 
         <input
           className="w-full border p-2"
