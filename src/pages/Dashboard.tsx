@@ -1,7 +1,14 @@
+// React hooks for state and side effects
 import { useEffect, useState } from "react"
-import { useSearchParams } from "react-router-dom"  // For URL params
+
+// React Router hook for getting URL query parameters (used for pagination)
+import { useSearchParams } from "react-router-dom"
+
+// Supabase client for auth, database
 import { supabase } from "../lib/supabase"
 
+// -------------------- TYPES --------------------
+// Type for comments on notes
 type Comment = {
   id: number
   content: string
@@ -9,30 +16,38 @@ type Comment = {
   created_at: string
 }
 
+// Type for notes, including joined comments
 type Note = {
   id: number
   content: string
   user_id: string
   created_at: string
-  comments: Comment[]  // Added for join
+  comments: Comment[] // Nested comments
 }
 
+// -------------------- Dashboard Component --------------------
 export default function Dashboard() {
-  const [notes, setNotes] = useState<Note[]>([])
-  const [content, setContent] = useState("")
-  const [commentContents, setCommentContents] = useState<{ [noteId: number]: string }>({})  // For per-note comment input
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [totalCount, setTotalCount] = useState(0)  // Added for pagination
+  // State
+  const [notes, setNotes] = useState<Note[]>([]) // List of notes
+  const [content, setContent] = useState("") // Input for new note
+  const [commentContents, setCommentContents] = useState<{ [noteId: number]: string }>({}) // Per-note comment input
+  const [error, setError] = useState<string | null>(null) // Error messages
+  const [loading, setLoading] = useState(true) // Loading state for notes
+  const [totalCount, setTotalCount] = useState(0) // Total notes count for pagination
+
+  // React Router search params (e.g., ?page=2)
   const [searchParams, setSearchParams] = useSearchParams()
-  const page = parseInt(searchParams.get("page") || "1", 10)
-  const notesPerPage = 2  // Adjust as needed
+  const page = parseInt(searchParams.get("page") || "1", 10) // Current page number
+  const notesPerPage = 2 // Notes per page
   const from = (page - 1) * notesPerPage
   const to = from + notesPerPage - 1
 
+  // -------------------- FETCH NOTES --------------------
   const fetchNotes = async () => {
     setError(null)
     setLoading(true)
+
+    // Get current user
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) {
       setError("No user logged in.")
@@ -40,23 +55,25 @@ export default function Dashboard() {
       return
     }
 
-    // Task 2: Single-query join to fetch notes with comments
-    const { data, error, count } = await supabase  // Added 'count' to destructuring
+    // Fetch notes with joined comments for the current user
+    const { data, error, count } = await supabase
       .from("notes")
-      .select("*, comments(*)", { count: "exact" })  // Join comments
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .range(from, to)  // Task 3: Pagination range
+      .select("*, comments(*)", { count: "exact" }) // Join comments and get total count
+      .eq("user_id", user.id) // Only current user's notes
+      .order("created_at", { ascending: false }) // Latest notes first
+      .range(from, to) // Pagination range
 
     if (error) {
       setError(`Failed to fetch notes: ${error.message}`)
     } else {
       setNotes(data || [])
-      setTotalCount(count || 0)  // Store the total count
+      setTotalCount(count || 0) // Store total notes count
     }
+
     setLoading(false)
   }
 
+  // -------------------- ADD NOTE --------------------
   const addNote = async () => {
     setError(null)
     const { data: { user } } = await supabase.auth.getUser()
@@ -65,6 +82,7 @@ export default function Dashboard() {
       return
     }
 
+    // Insert new note
     const { error } = await supabase.from("notes").insert([
       { content, user_id: user.id }
     ])
@@ -74,10 +92,11 @@ export default function Dashboard() {
       return
     }
 
-    setContent("")
-    fetchNotes()
+    setContent("") // Clear input
+    fetchNotes() // Refresh notes list
   }
 
+  // -------------------- ADD COMMENT --------------------
   const addComment = async (noteId: number) => {
     setError(null)
     const { data: { user } } = await supabase.auth.getUser()
@@ -89,6 +108,7 @@ export default function Dashboard() {
     const commentContent = commentContents[noteId]
     if (!commentContent) return
 
+    // Insert comment
     const { error } = await supabase.from("comments").insert([
       { content: commentContent, note_id: noteId, user_id: user.id }
     ])
@@ -98,26 +118,31 @@ export default function Dashboard() {
       return
     }
 
+    // Clear input for this note
     setCommentContents({ ...commentContents, [noteId]: "" })
-    fetchNotes()  // Refresh to show new comment
+    fetchNotes() // Refresh notes with new comment
   }
 
+  // -------------------- PAGINATION --------------------
   const handlePageChange = (newPage: number) => {
-    setSearchParams({ page: newPage.toString() })
+    setSearchParams({ page: newPage.toString() }) // Update URL ?page=
   }
 
+  // Refetch notes whenever page changes
   useEffect(() => {
     fetchNotes()
-  }, [page])  // Refetch on page change
+  }, [page])
 
   if (loading) return <p>Loading notes...</p>
 
-  const totalPages = Math.ceil(totalCount / notesPerPage)  // Use totalCount instead of notes[0].count
+  const totalPages = Math.ceil(totalCount / notesPerPage)
 
+  // -------------------- JSX --------------------
   return (
     <div className="p-6 max-w-xl mx-auto">
       <h1 className="text-2xl font-bold mb-4">My Notes</h1>
 
+      {/* Error message */}
       {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
 
       {/* Add Note */}
@@ -170,7 +195,7 @@ export default function Dashboard() {
         ))}
       </ul>
 
-      {/* Pagination */}
+      {/* Pagination Controls */}
       <div className="mt-6 flex justify-between">
         <button
           className="bg-gray-500 text-white p-2 disabled:opacity-50 hover:bg-gray-600"
@@ -188,13 +213,6 @@ export default function Dashboard() {
           Next
         </button>
       </div>
-
-      {/* <button
-        className="mt-6 bg-red-500 text-white p-2 hover:bg-red-600"
-        onClick={() => supabase.auth.signOut()}
-      >
-        Logout
-      </button> */}
     </div>
   )
 }

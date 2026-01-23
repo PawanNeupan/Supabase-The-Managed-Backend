@@ -1,27 +1,41 @@
+// React hook for state
 import { useState } from "react"
+
+// Supabase client for auth
 import { supabase } from "../lib/supabase"
 
+// -------------------- Login Component --------------------
 export default function Login() {
+  // State for email & password inputs
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+
+  // Toggle between Login and Signup forms
   const [isSignup, setIsSignup] = useState(false)
+
+  // Error messages
   const [error, setError] = useState<string | null>(null)
 
-  // Sign up using email + password
+  // -------------------- SIGN UP --------------------
   const handleSignup = async () => {
-    setError(null)
+    setError(null) // Clear previous errors
+
+    // Use Supabase auth to sign up with email/password
     const { error } = await supabase.auth.signUp({ email, password })
     if (error) {
       setError(error.message)
       return
     }
+
     alert("Signup successful! Please confirm your email before logging in.")
-    setIsSignup(false)
+    setIsSignup(false) // Switch to login form after signup
   }
 
-  // Login and fetch profile (auto-created by trigger)
+  // -------------------- LOGIN --------------------
   const handleLogin = async () => {
     setError(null)
+
+    // Supabase email/password login
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
       setError(error.message)
@@ -34,7 +48,8 @@ export default function Login() {
       return
     }
 
-    // Fetch profile row (already created by trigger)
+    // Fetch profile row from 'profiles' table
+    // (Assumes a trigger in Supabase auto-creates a profile for each new user)
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("*")
@@ -50,22 +65,27 @@ export default function Login() {
     console.log("Profile:", profile)
   }
 
-  // Login using Google OAuth
+  // -------------------- GOOGLE OAUTH LOGIN --------------------
   const loginWithGoogle = async () => {
     setError(null)
     const { error } = await supabase.auth.signInWithOAuth({ provider: "google" })
     if (error) setError(error.message)
   }
 
+  // -------------------- JSX: LOGIN / SIGNUP FORM --------------------
   return (
     <div className="h-screen flex items-center justify-center bg-gray-100">
       <div className="p-6 border rounded space-y-3 w-80 bg-white shadow-md">
+
+        {/* Form Header */}
         <h1 className="text-xl font-bold text-center">
           {isSignup ? "Signup" : "Login"}
         </h1>
 
+        {/* Error message */}
         {error && <p className="text-red-500 text-sm">{error}</p>}
 
+        {/* Email input */}
         <input
           className="w-full border p-2"
           placeholder="Email"
@@ -73,6 +93,7 @@ export default function Login() {
           onChange={(e) => setEmail(e.target.value)}
         />
 
+        {/* Password input */}
         <input
           className="w-full border p-2"
           type="password"
@@ -81,6 +102,7 @@ export default function Login() {
           onChange={(e) => setPassword(e.target.value)}
         />
 
+        {/* Signup / Login Button */}
         {isSignup ? (
           <button
             className="w-full bg-green-500 text-white p-2 hover:bg-green-600"
@@ -97,6 +119,7 @@ export default function Login() {
           </button>
         )}
 
+        {/* Toggle between Login and Signup */}
         <button
           className="w-full text-sm text-gray-600 underline"
           onClick={() => setIsSignup(!isSignup)}
@@ -104,6 +127,7 @@ export default function Login() {
           {isSignup ? "Already have an account? Login" : "Need an account? Sign Up"}
         </button>
 
+        {/* Google Login Button (only show on Login form) */}
         {!isSignup && (
           <button
             className="w-full border p-2 hover:bg-gray-100"
