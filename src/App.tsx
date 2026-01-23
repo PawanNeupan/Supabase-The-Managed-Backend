@@ -1,132 +1,130 @@
-// Import global CSS for styling
-import "./index.css"
-
-// React Router for routing between pages
+// -------------------- GLOBAL IMPORTS --------------------
+import "./index.css" // Global Tailwind or custom CSS
 import { BrowserRouter as Router, Routes, Route, Link } from "react-router-dom"
-
-// React hooks: useEffect for side-effects, useState for state
 import { useEffect, useState } from "react"
-
-// Supabase client for database and authentication
 import { supabase } from "./lib/supabase"
-
-// Custom context to get user session
 import { useUser } from "./context/UserContext"
 
-// Pages of the app
+// -------------------- PAGES --------------------
 import Dashboard from "./pages/Dashboard"
 import Login from "./pages/Login"
 import Profile from "./pages/Profile"
 
-// -------------------- Protected Route Component --------------------
-// Wraps any route that requires authentication
-// If user is logged in (session exists), show the children components
-// Otherwise, redirect to Login page
+// -------------------- PROTECTED ROUTE --------------------
+// Ensures user is logged in to access certain pages
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
-  const { session, loading } = useUser() // Get current session and loading state
-  if (loading) return <p>Loading...</p> // Show loading while checking session
-  return session ? <>{children}</> : <Login /> // Show page if logged in, else Login
+  const { session, loading } = useUser()
+  if (loading) return <p className="text-center mt-10">Loading...</p>
+  return session ? <>{children}</> : <Login />
 }
 
-// -------------------- Main App Component --------------------
+// -------------------- MAIN APP COMPONENT --------------------
 export default function App() {
-  const { session, loading } = useUser() // Get user session & loading state
-  const [username, setUsername] = useState<string>("") // Store current user's username
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null) // Store avatar URL
+  const { session, loading } = useUser() // User session & loading state
+  const [username, setUsername] = useState<string>("") // Username for navbar
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null) // Avatar URL
 
-  // -------------------- Fetch Profile Data --------------------
+  // -------------------- FETCH PROFILE DATA --------------------
   useEffect(() => {
     if (!session?.user) {
-      // No user logged in → reset state
       setUsername("")
       setAvatarUrl(null)
       return
     }
 
-    // Async function to fetch profile from Supabase
     const fetchProfile = async () => {
       const { data, error } = await supabase
-        .from("profiles") // Table name
-        .select("username, avatar_url") // Columns to fetch
-        .eq("id", session.user.id) // Match current user ID
-        .single() // Expect only one row
+        .from("profiles")
+        .select("username, avatar_url")
+        .eq("id", session.user.id)
+        .single()
 
       if (error) {
-        console.error("Failed to fetch profile for navbar:", error.message)
-        // Optional: default values or error handling
+        console.error("Navbar profile fetch failed:", error.message)
       } else {
-        // Set fetched username & avatar URL
         setUsername(data?.username || "User")
         setAvatarUrl(data?.avatar_url || null)
       }
     }
 
-    fetchProfile() // Call the function
-  }, [session]) // Run whenever session changes
+    fetchProfile()
+  }, [session])
 
-  if (loading) return <p>Loading...</p> // Show loading while checking session
+  if (loading) return <p className="text-center mt-10">Loading...</p>
 
-  // -------------------- JSX: App Layout --------------------
+  // -------------------- JSX --------------------
   return (
     <Router>
       {/* -------------------- NAVIGATION BAR -------------------- */}
-      <nav className="bg-gray-200 px-6 py-4 font-bold flex items-center shadow-md fixed top-0 w-full z-50">
-        
-        {/* LEFT SIDE: App Name / Home Link */}
-        <div className="flex-1">
-          <Link to="/" className="hover:text-blue-500">
-            My App
-          </Link>
-        </div>
+      <nav className="bg-white shadow-md fixed top-0 w-full z-50">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+          {/* LEFT: App Name / Home */}
+          <div className="text-xl font-bold text-blue-600 hover:text-blue-500">
+            <Link to="/">My App</Link>
+          </div>
 
-        {/* CENTER: Dashboard or Login Link */}
-        <div className="flex-1 text-center">
-          {session ? (
-            <Link to="/dashboard" className="hover:text-blue-500">
-              Dashboard
-            </Link>
-          ) : (
-            <Link to="/login" className="hover:text-blue-500">
-              Login
-            </Link>
-          )}
-        </div>
+          {/* CENTER: Main Links */}
+          <div className="hidden md:flex gap-6 font-medium text-gray-700">
+            {session ? (
+              <>
+                <Link
+                  to="/dashboard"
+                  className="hover:text-blue-500 transition-colors duration-200"
+                >
+                  Dashboard
+                </Link>
+                
+              </>
+            ) : (
+              <Link
+                to="/"
+                className="hover:text-blue-500 transition-colors duration-200"
+              >
+                Login
+              </Link>
+            )}
+          </div>
 
-        {/* RIGHT SIDE: User info / Profile / Logout */}
-        <div className="flex-1 text-right flex gap-4 justify-end items-center">
-          {session ? (
-            <>
-              {/* Show username and avatar */}
+          {/* RIGHT: User Info & Logout */}
+          {session && (
+            <div className="flex items-center gap-4">
+              {/* Avatar + Username */}
               <div className="flex items-center gap-2">
                 {avatarUrl && (
                   <img
-                    src={avatarUrl} // User avatar
+                    src={avatarUrl}
                     alt="Avatar"
-                    className="w-8 h-8 rounded-full border"
+                    className="w-8 h-8 rounded-full border shadow-sm"
                   />
                 )}
                 <span className="text-sm text-gray-700">{username}</span>
               </div>
-              {/* Profile page link */}
-              <Link to="/profile" className="hover:text-blue-500">
-                Profile
-              </Link>
-              {/* Logout button */}
+              <Link
+                  to="/profile"
+                  className="hover:text-blue-500 transition-colors duration-200"
+                >
+                  Profile
+                </Link>
+
+              {/* Logout Button */}
               <button
-                onClick={() => supabase.auth.signOut()} // Sign out user
-                className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600"
+                onClick={() => supabase.auth.signOut()}
+                className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 transition-colors duration-200"
               >
                 Logout
               </button>
-            </>
-          ) : null}
+            </div>
+          )}
+
+          {/* MOBILE MENU BUTTON (OPTIONAL) */}
+          {/* You can add a hamburger menu for mobile here */}
         </div>
       </nav>
 
       {/* -------------------- PAGE CONTENT -------------------- */}
-      <div className="pt-24 px-6">
+      <div className="pt-24 px-6 max-w-7xl mx-auto">
         <Routes>
-          {/* "/" and "/dashboard" are protected */}
+          {/* Protected pages */}
           <Route
             path="/"
             element={
@@ -143,7 +141,6 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-          {/* "/profile" is protected */}
           <Route
             path="/profile"
             element={
@@ -152,6 +149,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          {/* Add public routes like Login, Register here if needed */}
         </Routes>
       </div>
     </Router>

@@ -1,41 +1,33 @@
-// React hook for state
+// -------------------- REACT & SUPABASE --------------------
 import { useState } from "react"
-
-// Supabase client for auth
 import { supabase } from "../lib/supabase"
 
-// -------------------- Login Component --------------------
+// -------------------- Login / Signup Component --------------------
 export default function Login() {
-  // State for email & password inputs
-  const [email, setEmail] = useState("")
-  const [password, setPassword] = useState("")
+  // -------------------- STATE --------------------
+  const [email, setEmail] = useState("") // Email input
+  const [password, setPassword] = useState("") // Password input
+  const [isSignup, setIsSignup] = useState(false) // Toggle between Login / Signup
+  const [error, setError] = useState<string | null>(null) // Error messages
 
-  // Toggle between Login and Signup forms
-  const [isSignup, setIsSignup] = useState(false)
-
-  // Error messages
-  const [error, setError] = useState<string | null>(null)
-
-  // -------------------- SIGN UP --------------------
+  // -------------------- SIGNUP FUNCTION --------------------
   const handleSignup = async () => {
     setError(null) // Clear previous errors
 
-    // Use Supabase auth to sign up with email/password
     const { error } = await supabase.auth.signUp({ email, password })
     if (error) {
       setError(error.message)
       return
     }
 
-    alert("Signup successful! Please confirm your email before logging in.")
-    setIsSignup(false) // Switch to login form after signup
+    alert("✅ Signup successful! Please confirm your email before logging in.")
+    setIsSignup(false) // Switch to login form
   }
 
-  // -------------------- LOGIN --------------------
+  // -------------------- LOGIN FUNCTION --------------------
   const handleLogin = async () => {
     setError(null)
 
-    // Supabase email/password login
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
     if (error) {
       setError(error.message)
@@ -48,8 +40,7 @@ export default function Login() {
       return
     }
 
-    // Fetch profile row from 'profiles' table
-    // (Assumes a trigger in Supabase auto-creates a profile for each new user)
+    // Fetch profile from 'profiles' table (assumes trigger creates profile)
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("*")
@@ -61,81 +52,77 @@ export default function Login() {
       return
     }
 
-    alert("Login successful! Profile auto-created by trigger.")
+    alert("✅ Login successful!")
     console.log("Profile:", profile)
   }
 
-  // -------------------- GOOGLE OAUTH LOGIN --------------------
-  const loginWithGoogle = async () => {
-    setError(null)
-    const { error } = await supabase.auth.signInWithOAuth({ provider: "google" })
-    if (error) setError(error.message)
-  }
+  // // -------------------- GOOGLE OAUTH LOGIN --------------------
+  // const loginWithGoogle = async () => {
+  //   setError(null)
+  //   const { error } = await supabase.auth.signInWithOAuth({ provider: "google" })
+  //   if (error) setError(error.message)
+  // }
 
-  // -------------------- JSX: LOGIN / SIGNUP FORM --------------------
+  // -------------------- JSX --------------------
   return (
     <div className="h-screen flex items-center justify-center bg-gray-100">
-      <div className="p-6 border rounded space-y-3 w-80 bg-white shadow-md">
+      {/* Form Container */}
+      <div className="w-80 bg-white p-6 rounded-xl shadow-lg space-y-4">
 
-        {/* Form Header */}
-        <h1 className="text-xl font-bold text-center">
-          {isSignup ? "Signup" : "Login"}
+        {/* Header */}
+        <h1 className="text-2xl font-bold text-center text-blue-600">
+          {isSignup ? "Sign Up" : "Login"}
         </h1>
 
         {/* Error message */}
-        {error && <p className="text-red-500 text-sm">{error}</p>}
+        {error && <p className="text-red-500 text-sm text-center">{error}</p>}
 
-        {/* Email input */}
+        {/* Email Input */}
         <input
-          className="w-full border p-2"
+          type="email"
           placeholder="Email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          className="w-full border border-gray-300 p-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-400"
         />
 
-        {/* Password input */}
+        {/* Password Input */}
         <input
-          className="w-full border p-2"
           type="password"
           placeholder="Password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
+          className="w-full border border-gray-300 p-2 rounded focus:outline-none focus:ring-2 focus:ring-blue-400"
         />
 
-        {/* Signup / Login Button */}
+        {/* Primary Action Button */}
         {isSignup ? (
           <button
-            className="w-full bg-green-500 text-white p-2 hover:bg-green-600"
             onClick={handleSignup}
+            className="w-full bg-green-500 text-white py-2 rounded hover:bg-green-600 transition-colors duration-200 font-semibold"
           >
             Sign Up
           </button>
         ) : (
           <button
-            className="w-full bg-blue-500 text-white p-2 hover:bg-blue-600"
             onClick={handleLogin}
+            className="w-full bg-blue-500 text-white py-2 rounded hover:bg-blue-600 transition-colors duration-200 font-semibold"
           >
             Login
           </button>
         )}
 
-        {/* Toggle between Login and Signup */}
+        {/* Toggle Form */}
         <button
-          className="w-full text-sm text-gray-600 underline"
           onClick={() => setIsSignup(!isSignup)}
+          className="w-full text-sm text-gray-600 underline hover:text-gray-800 transition-colors duration-200"
         >
-          {isSignup ? "Already have an account? Login" : "Need an account? Sign Up"}
+          {isSignup
+            ? "Already have an account? Login"
+            : "Need an account? Sign Up"}
         </button>
 
-        {/* Google Login Button (only show on Login form) */}
-        {!isSignup && (
-          <button
-            className="w-full border p-2 hover:bg-gray-100"
-            onClick={loginWithGoogle}
-          >
-            Login with Google
-          </button>
-        )}
+        
       </div>
     </div>
   )

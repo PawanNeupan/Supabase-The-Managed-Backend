@@ -1,7 +1,5 @@
-// React hooks for state and side effects
+// -------------------- React & Supabase --------------------
 import { useEffect, useState } from "react"
-
-// Supabase client for auth, database, and storage
 import { supabase } from "../lib/supabase"
 
 // -------------------- Profile Component --------------------
@@ -9,24 +7,23 @@ export default function Profile() {
   // -------------------- STATE --------------------
   const [userId, setUserId] = useState<string | null>(null) // Current user ID
   const [email, setEmail] = useState<string | null>(null) // User email
-  const [username, setUsername] = useState<string>("") // User's username
+  const [username, setUsername] = useState<string>("") // Username
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null) // Current avatar URL
   const [file, setFile] = useState<File | null>(null) // Selected file for upload
   const [previewUrl, setPreviewUrl] = useState<string | null>(null) // Preview of selected file
-  const [loading, setLoading] = useState(true) // Loading state for profile fetch
-  const [saving, setSaving] = useState(false) // Loading state for username save
-  const [uploading, setUploading] = useState(false) // Loading state for avatar upload
-  const [message, setMessage] = useState<string | null>(null) // Feedback messages to user
+  const [loading, setLoading] = useState(true) // Profile fetch loading
+  const [saving, setSaving] = useState(false) // Username saving state
+  const [uploading, setUploading] = useState(false) // Avatar uploading state
+  const [message, setMessage] = useState<string | null>(null) // Feedback messages
 
-  // -------------------- FETCH SESSION + PROFILE --------------------
+  // -------------------- FETCH USER PROFILE --------------------
   useEffect(() => {
     const fetchProfile = async () => {
       setLoading(true)
-      setMessage(null) // Clear previous messages
+      setMessage(null)
 
-      // Get current session from Supabase auth
+      // Get current session from Supabase
       const { data: { session }, error } = await supabase.auth.getSession()
-
       if (error || !session?.user) {
         setMessage("❌ No active session")
         setLoading(false)
@@ -34,28 +31,28 @@ export default function Profile() {
       }
 
       const uid = session.user.id
-      setUserId(uid) // Store user ID
-      setEmail(session.user.email ?? null) // Store email
+      setUserId(uid)
+      setEmail(session.user.email ?? null)
 
-      // Fetch additional profile data from 'profiles' table
+      // Fetch user profile from 'profiles' table
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
-        .select("username, avatar_url") // Columns to fetch
+        .select("username, avatar_url")
         .eq("id", uid)
-        .single() // Expect only one row
+        .single()
 
       if (profileError) {
         setMessage(`❌ Failed to fetch profile: ${profileError.message}`)
       } else {
-        setUsername(profile?.username ?? "") // Set username
-        setAvatarUrl(profile?.avatar_url ?? null) // Set avatar
+        setUsername(profile?.username ?? "")
+        setAvatarUrl(profile?.avatar_url ?? null)
       }
 
       setLoading(false)
     }
 
     fetchProfile()
-  }, []) // Runs once on component mount
+  }, [])
 
   // -------------------- SAVE USERNAME --------------------
   const saveProfile = async () => {
@@ -63,17 +60,14 @@ export default function Profile() {
     setSaving(true)
     setMessage(null)
 
-    // Update 'profiles' table with new username
+    // Update username in 'profiles' table
     const { error } = await supabase
       .from("profiles")
       .update({ username })
       .eq("id", userId)
 
-    if (error) {
-      setMessage(`❌ Failed to update profile: ${error.message}`)
-    } else {
-      setMessage("✅ Profile updated successfully!")
-    }
+    if (error) setMessage(`❌ Failed to update profile: ${error.message}`)
+    else setMessage("✅ Profile updated successfully!")
 
     setSaving(false)
   }
@@ -82,7 +76,7 @@ export default function Profile() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFile = e.target.files?.[0]
 
-    // Validate file type and size (image under 5MB)
+    // Validate file type & size (<5MB)
     if (!selectedFile || !selectedFile.type.startsWith('image/') || selectedFile.size > 5 * 1024 * 1024) {
       setMessage('❌ Invalid file: Must be an image under 5MB.')
       return
@@ -90,19 +84,18 @@ export default function Profile() {
 
     setFile(selectedFile)
 
-    // Cleanup previous preview URL to avoid memory leaks
+    // Clean up previous preview URL
     if (previewUrl) URL.revokeObjectURL(previewUrl)
-    setPreviewUrl(URL.createObjectURL(selectedFile)) // Create preview
+    setPreviewUrl(URL.createObjectURL(selectedFile))
   }
 
-  // -------------------- UPLOAD AVATAR TO SUPABASE STORAGE --------------------
+  // -------------------- UPLOAD AVATAR --------------------
   const uploadAvatar = async () => {
     if (!file || !userId) return
     setUploading(true)
     setMessage(null)
 
     try {
-      // Create unique file name
       const fileExt = file.name.split(".").pop()
       const fileName = `${Date.now()}.${fileExt}`
       const filePath = `${userId}/${fileName}`
@@ -114,13 +107,11 @@ export default function Profile() {
 
       if (uploadError) throw uploadError
 
-      // Get public URL of uploaded avatar
-      const { data: urlData } = supabase.storage
-        .from("avatars")
-        .getPublicUrl(filePath)
+      // Get public URL
+      const { data: urlData } = supabase.storage.from("avatars").getPublicUrl(filePath)
       const publicUrl = urlData.publicUrl
 
-      // Update user's profile with new avatar URL
+      // Update profile with new avatar URL
       const { error: updateError } = await supabase
         .from("profiles")
         .update({ avatar_url: publicUrl })
@@ -128,7 +119,7 @@ export default function Profile() {
 
       if (updateError) throw updateError
 
-      setAvatarUrl(publicUrl) // Update state
+      setAvatarUrl(publicUrl)
       setMessage("✅ Avatar uploaded and profile updated successfully!")
     } catch (err: any) {
       setMessage(`❌ Error: ${err.message}`)
@@ -137,7 +128,7 @@ export default function Profile() {
     }
   }
 
-  // -------------------- CLEANUP PREVIEW URL ON UNMOUNT --------------------
+  // -------------------- CLEANUP --------------------
   useEffect(() => {
     return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl)
@@ -146,69 +137,73 @@ export default function Profile() {
 
   // -------------------- LOADING STATE --------------------
   if (loading) {
-    return <p className="text-center text-gray-500">Loading profile...</p>
+    return <p className="text-center text-gray-500 mt-10">Loading profile...</p>
   }
 
-  // -------------------- JSX: PROFILE PAGE --------------------
+  // -------------------- JSX --------------------
   return (
-    <div className="max-w-md mx-auto bg-white shadow-md rounded-lg p-6 space-y-8">
-      <h2 className="text-2xl font-bold">Profile</h2>
+    <div className="max-w-md mx-auto bg-white shadow-lg rounded-xl p-6 space-y-8 mt-10">
+      <h2 className="text-3xl font-bold text-center text-blue-600">Profile</h2>
 
       {/* Email */}
       {email && (
-        <p className="text-gray-600">
+        <p className="text-gray-600 text-center">
           <span className="font-semibold">Email:</span> {email}
         </p>
       )}
 
-      {/* Username Editor */}
-      <div>
-        <label className="block mb-2 text-gray-700 font-medium">Username</label>
+      {/* Username Section */}
+      <div className="space-y-2">
+        <label className="block text-gray-700 font-medium">Username</label>
         <input
           type="text"
           value={username}
           onChange={(e) => setUsername(e.target.value)}
-          className="w-full px-3 py-2 border rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+          className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
         <button
           onClick={saveProfile}
           disabled={saving}
-          className={`mt-3 w-full py-2 px-4 rounded-md text-white font-semibold 
+          className={`w-full py-2 mt-2 rounded-lg text-white font-semibold transition-colors
             ${saving ? "bg-blue-300 cursor-not-allowed" : "bg-blue-500 hover:bg-blue-600"}`}
         >
-          {saving ? "Saving..." : "Save Profile"}
+          {saving ? "Saving..." : "Save Username"}
         </button>
       </div>
 
-      {/* Avatar Upload */}
-      <div>
-        <label className="block mb-2 text-gray-700 font-medium">Avatar</label>
+      {/* Avatar Section */}
+      <div className="space-y-2">
+        <label className="block text-gray-700 font-medium">Avatar</label>
+
+        {/* Current avatar */}
         {avatarUrl && (
           <img
-            src={avatarUrl} // Current avatar
+            src={avatarUrl}
             alt="Current Avatar"
-            className="w-32 h-32 rounded-full border mb-4"
+            className="w-32 h-32 mx-auto rounded-full border shadow-sm"
           />
         )}
 
-        <input type="file" accept="image/*" onChange={handleFileChange} />
+        {/* File input */}
+        <input type="file" accept="image/*" onChange={handleFileChange} className="w-full" />
 
-        {/* Preview of new avatar before upload */}
+        {/* Preview */}
         {previewUrl && (
-          <div className="mt-4">
-            <p className="text-sm text-gray-600">Preview:</p>
+          <div className="mt-4 text-center">
+            <p className="text-sm text-gray-500 mb-2">Preview:</p>
             <img
               src={previewUrl}
               alt="Preview"
-              className="w-32 h-32 rounded-full border"
+              className="w-32 h-32 mx-auto rounded-full border shadow-sm"
             />
           </div>
         )}
 
+        {/* Upload button */}
         <button
           onClick={uploadAvatar}
           disabled={uploading}
-          className={`mt-3 w-full py-2 px-4 rounded-md text-white font-semibold 
+          className={`w-full py-2 mt-2 rounded-lg text-white font-semibold transition-colors
             ${uploading ? "bg-green-300 cursor-not-allowed" : "bg-green-500 hover:bg-green-600"}`}
         >
           {uploading ? "Uploading..." : "Upload Avatar"}
@@ -217,7 +212,7 @@ export default function Profile() {
 
       {/* Feedback Message */}
       {message && (
-        <p className="mt-4 text-center text-sm font-medium">{message}</p>
+        <p className="text-center text-sm font-medium text-gray-700">{message}</p>
       )}
     </div>
   )
