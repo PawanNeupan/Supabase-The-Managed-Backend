@@ -93,7 +93,7 @@ export default function App() {
               </Link>
               <button
                 onClick={() => supabase.auth.signOut()}
-                className="bg-red-500 text-white px-3 py-1 rounded"
+                className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600"
               >
                 Logout
               </button>
